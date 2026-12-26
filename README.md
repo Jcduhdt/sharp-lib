@@ -12,8 +12,8 @@ go get github.com/Jcduhdt/sharp-lib@latest
 
 | 包 | 说明 | 状态 |
 | :--- | :--- | :--- |
-| `encoding/jsonx` | JSON 编解码便捷封装 | 规划中 |
-| `concurrency/async` | 并发原语（Group / Map / Future / Go），panic 自动恢复 | 规划中 |
+| `encoding/jsonx` | JSON 编解码便捷封装（底层 `bytedance/sonic`）与原子文件读写 | `v0.1.0` |
+| `concurrency/async` | 并发原语（Group / Map / Future / Go），panic 自动恢复 | `v0.1.0` |
 
 ## 本地联调
 
