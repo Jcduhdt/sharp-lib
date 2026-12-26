@@ -1,6 +1,6 @@
 COVER_MIN ?= 80
 
-.PHONY: help fmt fmt-check boundary-check vet test cover security check verify new-design
+.PHONY: help fmt fmt-check boundary-check vet test cover security check verify new-design catalog release
 
 help: ## 显示可用命令
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -51,3 +51,9 @@ verify: check security ## 全量门禁（与 GitHub Actions CI 一致）
 
 new-design: ## 创建轻量设计文档：make new-design PKG=<group>/<pkg>
 	@./scripts/new-design.sh "$(PKG)"
+
+catalog: ## 从源码 godoc 生成可检索能力索引 docs/catalog.md
+	@./scripts/gen-catalog.sh
+
+release: ## 发版校验并创建正式 SemVer tag：make release TAG=vX.Y.Z [PUSH=1]
+	@PUSH=$(PUSH) ./scripts/release.sh "$(TAG)"
