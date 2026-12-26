@@ -1,1 +1,18 @@
-.idea
+# Go 测试与覆盖率
+*.test
+*.out
+coverage.txt
+
+# 本地工作区（联调用，勿提交）
+go.work
+go.work.sum
+
+# 本地环境与私有配置（勿提交）
+.env
+.env.*
+
+# macOS 与编辑器
+.DS_Store
+.idea/
+.vscode/
+*.swp
