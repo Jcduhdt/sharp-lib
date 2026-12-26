@@ -8,10 +8,12 @@ description: sharp-lib 仓库定位、边界红线、固定命令与 AI 协作�
 
 ## 1. 先查索引，少扫无关文件
 
-1. 定位与选型决策：`docs/decisions/`（先读 `0001`）
-2. 各包设计（API 草案与取舍）：`docs/design/<group>-<pkg>.md`
-3. 已踩坑速查：`docs/reference/gotchas.md`
-4. 多 Agent 分工与 CR 流程：`docs/reference/harness.md`、`.agents/skills/cr-gate/SKILL.md`
+1. **已有能力速查（自动生成）**：`docs/catalog.md`（写新通用能力前先检索是否已有）
+2. 跨仓开发与发版标准流程：`docs/workflow.md`
+3. 定位与选型决策：`docs/decisions/`（先读 `0001`）
+4. 各包设计（API 草案与取舍）：`docs/design/<group>-<pkg>.md`
+5. 已踩坑速查：`docs/reference/gotchas.md`
+6. 多 Agent 分工与 CR 流程：`docs/reference/harness.md`、`.agents/skills/cr-gate/SKILL.md`
 
 ## 2. 边界红线（硬约束，`make boundary-check` 自动校验）
 
@@ -25,6 +27,8 @@ description: sharp-lib 仓库定位、边界红线、固定命令与 AI 协作�
 ## 3. 固定命令入口
 
 - `make new-design PKG=<group>/<pkg>` — 生成 `docs/design/<group>-<pkg>.md` 轻量设计文档
+- `make catalog` — 从 godoc 重新生成 `docs/catalog.md`（新增/修改导出 API 后必跑）
+- `make release TAG=vX.Y.Z [PUSH=1]` — 校验干净度、`CHANGELOG.md`、`make verify` 后创建正式 tag
 - `make check` — 快速自检（`fmt-check` + `boundary-check` + `vet` + `test -race` + 覆盖率门槛）
 - `make security` — 安全扫描（`gosec` + `govulncheck`）
 - `make verify` — 全量门禁（与 GitHub Actions CI 一致）
@@ -37,7 +41,9 @@ description: sharp-lib 仓库定位、边界红线、固定命令与 AI 协作�
 
 ## 5. 开发流程（轻量）
 
-新增包或大改：`docs/design/<group>-<pkg>.md`（API 草案 + 取舍）→ TDD → `make verify` → 独立只读 CR（`cr-gate`）→ PR 合并。
+新增包或破坏性 API：`docs/design/<group>-<pkg>.md` → TDD → `make verify` + `make catalog` → 独立只读 CR → PR。
+小改动 / 补函数：跳过设计文档，直接 TDD → `make verify` + `make catalog` → CR → PR。
+完整跨仓联调与发版步骤见 `docs/workflow.md`。
 
 ## 6. 分支与发版
 
