@@ -55,6 +55,9 @@ func TestUnmarshalStrict(t *testing.T) {
 	if _, err := jsonx.UnmarshalStrict[sample]([]byte(`{"name":"ok","age":3,"extra":true}`)); err == nil {
 		t.Fatal("expected error for unknown field, got nil")
 	}
+	if _, err := jsonx.UnmarshalStrict[sample]([]byte(`{"name":"ok","age":3} trailing`)); err == nil {
+		t.Fatal("expected error for trailing garbage, got nil")
+	}
 }
 
 func TestMarshalAndStringNoHTMLEscape(t *testing.T) {

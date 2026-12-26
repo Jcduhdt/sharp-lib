@@ -20,6 +20,12 @@ func (e *PanicError) Error() string {
 	return fmt.Sprintf("async: panic: %v\n%s", e.Value, e.Stack)
 }
 
+// Unwrap 在 panic 值实现了 error 接口时返回该 error，便于配合 errors.Is / errors.As 使用。
+func (e *PanicError) Unwrap() error {
+	err, _ := e.Value.(error)
+	return err
+}
+
 func newPanicError(v any) *PanicError {
 	return &PanicError{
 		Value: v,
@@ -35,6 +41,7 @@ type groupConfig struct {
 type GroupOption func(*groupConfig)
 
 // WithLimit 限制 Group 同时运行的 goroutine 上限；n <= 0 表示不限制。
+// 注意：带限流时请勿在任务内部递归向同一个 Group 提交子任务，否则可能死锁。
 func WithLimit(n int) GroupOption {
 	return func(c *groupConfig) {
 		c.limit = n
@@ -42,6 +49,7 @@ func WithLimit(n int) GroupOption {
 }
 
 // Group 管理一组并发任务，支持并发上限、首个错误取消派生 context 与 panic 自动转 error。
+// 必须通过 NewGroup 创建，零值不可用。
 type Group struct {
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -75,16 +83,18 @@ func NewGroup(ctx context.Context, opts ...GroupOption) (*Group, context.Context
 	return g, gctx
 }
 
-// Go 在 Group 中启动一个任务。若 Group 的 context 已被取消，则直接跳过该任务；
-// 若设置了并发上限，会在获取槽位后才启动 goroutine。
+// Go 在 Group 中启动一个任务。若 Group 的 context 已被取消，则记录取消错误并跳过该任务
+// （若此前已有兄弟任务报错，首个错误不会被覆盖）；若设置了并发上限，会在获取槽位后才启动 goroutine。
 func (g *Group) Go(fn func(ctx context.Context) error) {
-	if g.ctx.Err() != nil {
+	if err := g.ctx.Err(); err != nil {
+		g.setErr(err)
 		return
 	}
 	if g.sem != nil {
 		select {
 		case g.sem <- struct{}{}:
 		case <-g.ctx.Done():
+			g.setErr(g.ctx.Err())
 			return
 		}
 	}
@@ -136,8 +146,11 @@ func Map[In, Out any](ctx context.Context, items []In, limit int, fn func(ctx co
 	}
 
 	out := make([]Out, len(items))
-	g, _ := NewGroup(ctx, WithLimit(limit))
+	g, gctx := NewGroup(ctx, WithLimit(limit))
 	for i, item := range items {
+		if err := gctx.Err(); err != nil {
+			break
+		}
 		idx, val := i, item
 		g.Go(func(c context.Context) error {
 			res, err := fn(c, val)
@@ -158,6 +171,7 @@ func Map[In, Out any](ctx context.Context, items []In, limit int, fn func(ctx co
 }
 
 // Future 表示一个异步计算的结果句柄。
+// 必须通过 Run 创建，零值不可用。
 type Future[T any] struct {
 	done chan struct{}
 	val  T

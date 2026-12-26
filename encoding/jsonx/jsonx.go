@@ -5,7 +5,6 @@
 package jsonx
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"io/fs"
@@ -22,14 +21,16 @@ type RawMessage = json.RawMessage
 type Number = json.Number
 
 var (
-	// api 关闭 HTML 转义，避免日志、配置与 CLI 输出中的 <、>、& 被转义为 \u003c 等。
+	// api 关闭 HTML 转义并启用键排序（与标准库 encoding/json 输出确定性对齐）。
 	api = sonic.Config{
-		EscapeHTML: false,
+		EscapeHTML:  false,
+		SortMapKeys: true,
 	}.Froze()
 
 	// strictAPI 在解析时拒绝未知字段，防止拼错字段名静默丢失。
 	strictAPI = sonic.Config{
 		EscapeHTML:            false,
+		SortMapKeys:           true,
 		DisallowUnknownFields: true,
 	}.Froze()
 )
@@ -72,16 +73,14 @@ func MarshalString(v any) (string, error) {
 	return api.MarshalToString(v)
 }
 
-// Pretty 返回带双空格缩进的 JSON 字符串（不转义 <、>、&），适合日志与调试输出。
+// Pretty 返回带双空格缩进的 JSON 字符串（不转义 <、>、&，键按字典序稳定输出）。
 // 若序列化失败，返回错误描述字符串而不会 panic。
 func Pretty(v any) string {
-	var buf bytes.Buffer
-	enc := api.NewEncoder(&buf)
-	enc.SetIndent("", "  ")
-	if err := enc.Encode(v); err != nil {
+	data, err := api.MarshalIndent(v, "", "  ")
+	if err != nil {
 		return fmt.Sprintf("<jsonx.Pretty error: %v>", err)
 	}
-	return string(bytes.TrimSuffix(buf.Bytes(), []byte{'\n'}))
+	return string(data)
 }
 
 // ReadFile 读取指定路径的 JSON 文件并反序列化为类型 T。
@@ -97,6 +96,7 @@ func ReadFile[T any](path string) (T, error) {
 
 // WriteFile 将 v 以格式化 JSON（带结尾换行）原子写入 path，并设置权限 perm。
 // 写入过程通过同目录临时文件 + Sync + Close + Rename 完成，失败时自动清理临时文件。
+// 注意：若 path 为符号链接，os.Rename 会替换符号链接本身而非写入其目标文件。
 func WriteFile(path string, v any, perm fs.FileMode) (retErr error) {
 	data, err := api.MarshalIndent(v, "", "  ")
 	if err != nil {

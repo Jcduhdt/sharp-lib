@@ -100,11 +100,23 @@ func TestGroupSkipsWhenCancelled(t *testing.T) {
 		ran.Store(true)
 		return nil
 	})
-	if err := g.Wait(); err != nil {
-		t.Fatalf("unexpected error: %v", err)
+	if err := g.Wait(); !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected context.Canceled, got %v", err)
 	}
 	if ran.Load() {
 		t.Fatal("expected task to be skipped when context already cancelled")
+	}
+}
+
+func TestPanicErrorUnwrap(t *testing.T) {
+	sentinel := errors.New("inner err")
+	g, _ := async.NewGroup(context.Background())
+	g.Go(func(ctx context.Context) error {
+		panic(sentinel)
+	})
+	err := g.Wait()
+	if !errors.Is(err, sentinel) {
+		t.Fatalf("expected errors.Is to match sentinel, got %v", err)
 	}
 }
 
