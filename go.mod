@@ -1,5 +1,3 @@
-module sharp-lib
+module github.com/Jcduhdt/sharp-lib
 
-go 1.21.11
-
-require github.com/yuin/gopher-lua v1.1.1 // indirect
+go 1.27.0
