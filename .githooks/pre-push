@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Harness v2 L2 pre-push (sharp-lib): 禁直推 master/main（放行 tag 推送）+ 强跑 make verify
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case "$remote_ref" in
+    refs/heads/master|refs/heads/main)
+      echo "[pre-push] 拦截：禁止直推默认分支 ${remote_ref}，请通过短分支 + PR 合入（发版仅推 SemVer tag）。" >&2
+      exit 1
+      ;;
+  esac
+done
+
+echo "[pre-push] 正在执行仓库全量门禁 make verify ..."
+make verify
