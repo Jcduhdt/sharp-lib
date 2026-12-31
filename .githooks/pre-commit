@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Harness v2 L2 pre-commit (sharp-lib): 禁直提交主干 + 暂存区 gofmt + 禁本地 replace + 密钥扫描
+
+branch="$(git branch --show-current 2>/dev/null || true)"
+if [ "$branch" = "master" ] || [ "$branch" = "main" ]; then
+  echo "[pre-commit] 拦截：禁止直接提交到默认分支 '${branch}'，请切短分支。" >&2
+  exit 1
+fi
+
+staged_files="$(git diff --cached --name-only --diff-filter=ACM || true)"
+if [ -z "$staged_files" ]; then
+  exit 0
+fi
+
+# 1. Go 格式检查（严格检查暂存区 index 内容）
+staged_go="$(printf "%s\n" "$staged_files" | grep '\.go$' || true)"
+if [ -n "$staged_go" ]; then
+  unformatted=""
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    if [ -n "$(git show :"$f" | gofmt -l)" ]; then
+      unformatted="${unformatted}  ${f}"$'\n'
+    fi
+  done <<< "$staged_go"
+  if [ -n "$unformatted" ]; then
+    echo "[pre-commit] 以下暂存的 Go 文件未格式化，请运行 make fmt 并重新 git add:" >&2
+    printf "%s" "$unformatted" >&2
+    exit 1
+  fi
+fi
+
+# 2. 严禁在 go.mod 提交指向本地路径的 replace（覆盖单行与多行 replace (...) 块）
+if printf "%s\n" "$staged_files" | grep -qx 'go.mod'; then
+  if git show :go.mod | grep -qE '^\s*(replace\b[^=]*|[A-Za-z0-9._/-]+(\s+v[^[:space:]]+)?\s+)=>\s*(\.|/|~)'; then
+    echo "[pre-commit] 拦截：go.mod 包含本地路径 replace，请改用不提交的 go.work 联调。" >&2
+    exit 1
+  fi
+fi
+
+# 3. 暂存区新增行密钥扫描
+added_lines="$(git diff --cached -U0 -- . ':(exclude)*_test.go' ':(exclude)*.md' | grep -E '^\+[^+]' || true)"
+if [ -n "$added_lines" ]; then
+  if printf "%s\n" "$added_lines" | grep -qE -- '-----BEGIN (RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----|ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9]{24,}'; then
+    echo "[pre-commit] 拦截：暂存区新增内容疑似包含私钥或明文凭据。" >&2
+    exit 1
+  fi
+fi

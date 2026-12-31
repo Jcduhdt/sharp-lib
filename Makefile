@@ -1,6 +1,6 @@
 COVER_MIN ?= 80
 
-.PHONY: help fmt fmt-check boundary-check vet test cover security check verify new-design catalog release
+.PHONY: help fmt fmt-check boundary-check vet test cover security check verify hooks new-design catalog release
 
 help: ## 显示可用命令
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -48,6 +48,9 @@ security: ## 静态安全与依赖漏洞扫描（gosec + govulncheck）
 check: fmt-check boundary-check vet test cover ## 本地快速自检
 
 verify: check security ## 全量门禁（与 GitHub Actions CI 一致）
+
+hooks: ## 启用仓内 Git Hooks（.githooks/）
+	@git config core.hooksPath .githooks && chmod +x .githooks/* && echo "已启用仓内 .githooks/"
 
 new-design: ## 创建轻量设计文档：make new-design PKG=<group>/<pkg>
 	@./scripts/new-design.sh "$(PKG)"
